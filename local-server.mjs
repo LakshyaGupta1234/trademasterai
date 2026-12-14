@@ -74,7 +74,7 @@ function serveFile(res, file, type) {
 
 const server = http.createServer((req, res) => {
   const p = (req.url || '/').split('?')[0];
-  if (p.startsWith('/api/auth/') || p === '/api/state') {
+  if (p.startsWith('/api/auth/') || p === '/api/state' || p.startsWith('/api/broker/ibkr/')) {
     return adaptWithBody(apiHandler)(req, res);
   }
   if (p === '/api/health') return adapt(handlerHealth)(req, res);
@@ -86,6 +86,6 @@ const server = http.createServer((req, res) => {
   res.end('not found');
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '127.0.0.1', () => {
   console.log('TradeMind AI (Vercel functions, local) on http://localhost:' + PORT);
 });

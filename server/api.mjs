@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { db } from './database.mjs';
+import { handleIbkrApi } from './ibkr.mjs';
 
 const SESSION_MS = 12 * 60 * 60 * 1000;
 const COOKIE_NAME = 'trademind_session';
@@ -95,6 +96,31 @@ export default async function apiHandler(req, res) {
   const method = req.method || 'GET';
 
   res.setHeader('Cache-Control', 'no-store');
+
+  if (path.startsWith('/api/broker/ibkr/')) {
+    const host = String(req.headers?.host || '');
+    let hostname = '';
+    try { hostname = new URL(`http://${host}`).hostname; } catch {}
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
+      return sendJson(res, 403, { error: 'IBKR integration is available only through the local server' });
+    }
+    if (method === 'POST' && req.headers?.origin !== `http://${host}`) {
+      return sendJson(res, 403, { error: 'Live orders must be submitted from the same local origin' });
+    }
+    const session = getSession(req);
+    if (!session) return sendJson(res, 401, { error: 'sign in to the local TradeMind server first' });
+    const brokerOwner = String(process.env.IBKR_OWNER_EMAIL || '').trim().toLowerCase();
+    if (!brokerOwner) return sendJson(res, 503, { error: 'Set IBKR_OWNER_EMAIL to the authorized local TradeMind account before connecting IBKR' });
+    if (session.email.toLowerCase() !== brokerOwner) {
+      return sendJson(res, 403, { error: 'This local TradeMind account is not authorized for the configured IBKR connection' });
+    }
+    if (method === 'POST') {
+      const state = currentState(session.user_id);
+      if (state?.killSwitch) return sendJson(res, 423, { error: 'TradeMind kill switch is active; live order submission is blocked' });
+      if (state?.lockout?.daily) return sendJson(res, 423, { error: 'TradeMind daily lockout is active; live order submission is blocked' });
+    }
+    return handleIbkrApi(req, res, path);
+  }
 
   if (path === '/api/auth/register' && method === 'POST') {
     const body = readJson(req);

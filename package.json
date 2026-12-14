@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node local-server.mjs",
     "dev": "node --watch local-server.mjs",
-    "check": "node --check local-server.mjs && node --check server/database.mjs && node --check server/api.mjs"
+    "check": "node --check local-server.mjs && node --check server/database.mjs && node --check server/ibkr.mjs && node --check server/api.mjs",
+    "test": "node --test tests/ibkr.test.mjs"
   },
   "engines": {
     "node": ">=22"
