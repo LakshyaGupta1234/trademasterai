@@ -4621,6 +4621,9 @@ TM.views.overview = {
     var pIN = B.performance('IN'), pUS = B.performance('US');
     var dIN = R.dayPnl('IN'), dUS = R.dayPnl('US');
     var posIN = B.positions('IN'), posUS = B.positions('US');
+    var watchlist = (TM.state.watchlists.default || []).filter(function(w){
+      return w && (w.mkt === 'IN' || w.mkt === 'US') && M.bySymbol(w.mkt, w.sym);
+    });
     var run = AG.lastRun();
 
     var stats =
@@ -4654,6 +4657,11 @@ TM.views.overview = {
       '<div class="grid g2 mb12">' +
         marketCard('IN') + marketCard('US') +
       '</div>' +
+      '<div class="card mb12"><div class="card-h"><div class="card-t">Your watchlist</div>' +
+        '<span class="fs11 dim">' + watchlist.length + (watchlist.length === 1 ? ' symbol' : ' symbols') + ' · latest available quotes</span><span class="sp"></span>' +
+        '<button class="btn sm ghost" id="goWatchScreener">Browse stocks →</button>' +
+        '<button class="btn sm" id="goWatchPortfolio">Manage →</button></div>' +
+        '<div class="card-b tight" id="overviewWatchlist"></div></div>' +
       '<div class="grid g2 mb12">' +
         '<div class="card"><div class="card-h"><div class="card-t">AI insights</div>' +
           '<button class="btn sm pri" id="quickScan">▶ Run AI scan</button></div>' +
@@ -4694,6 +4702,40 @@ TM.views.overview = {
         '<span class="pill">As-of: ' + M.asOf('IN') + ' / ' + M.asOf('US') + '</span>' +
         '</div></div>';
     }
+
+    var watchlistEl = UI.qs('#overviewWatchlist', root);
+    watchlistEl.innerHTML = UI.tbl(['Symbol', 'Market', 'Last', 'Day', 'Quote as of', 'Actions'], watchlist.map(function(w){
+        var inst = M.bySymbol(w.mkt, w.sym);
+        var q = M.quote(w.mkt, w.sym);
+        var key = U.esc(w.mkt + ':' + w.sym);
+        return '<tr><td><button class="btn sm ghost" data-watch-open="' + key + '">' + U.esc(w.sym) + '</button>' +
+          '<div class="fs11 dim">' + U.esc(inst.name) + '</div></td>' +
+          '<td>' + UI.badge(w.mkt === 'IN' ? 'NSE' : 'US', w.mkt === 'IN' ? 'b-violet' : 'b-blue') + '</td>' +
+          '<td class="num">' + (q ? U.fmtNum(q.price, 2) : '—') + '</td>' +
+          '<td>' + (q ? UI.delta(q.chgPct) : UI.badge('NO QUOTE', 'b-amber')) + '</td>' +
+          '<td>' + (q ? UI.freshBadge(q) : '<span class="fs11 dim">Waiting for market data</span>') + '</td>' +
+          '<td><button class="btn sm ghost" data-watch-remove="' + key + '" aria-label="Remove ' + U.esc(w.sym) + ' from watchlist">Remove</button></td></tr>';
+    }), { emptyIcon: '☆', emptyText: 'Your watchlist is empty. Browse stocks or open a stock detail to start tracking symbols.' });
+    UI.qs('#goWatchScreener', root).onclick = function(){ UI.setView('screener'); };
+    UI.qs('#goWatchPortfolio', root).onclick = function(){ UI.setView('portfolio'); };
+    UI.qsa('[data-watch-open]', watchlistEl).forEach(function(btn){
+        btn.onclick = function(){
+          var p = btn.getAttribute('data-watch-open').split(':');
+          UI.stockModal(p[0], p[1]);
+        };
+    });
+    UI.qsa('[data-watch-remove]', watchlistEl).forEach(function(btn){
+        btn.onclick = function(){
+          var p = btn.getAttribute('data-watch-remove').split(':');
+          var items = TM.state.watchlists.default;
+          var ix = items.findIndex(function(w){ return w.mkt === p[0] && w.sym === p[1]; });
+          if (ix < 0) return;
+          items.splice(ix, 1);
+          TM.audit('WATCHLIST_REMOVED', p[0] + ':' + p[1]);
+          TM.persist();
+          UI.renderRoute();
+        };
+    });
 
     // equity chart with account segment
     var acct = 'IN';

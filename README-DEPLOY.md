@@ -84,7 +84,9 @@ node local-server.mjs          # or: node local-server.mjs 8080
 serves, so it is useful for checking the API integration locally. After any
 deployment, verify the health endpoint, quote/history requests, headlines,
 browser-local registration/login, password change, logout/login, paper-order
-submit/cancel, and backtest behavior in the deployed browser.
+submit/cancel, and backtest behavior in the deployed browser. Also verify the
+overview watchlist displays quote timestamps, opens stock details, and removes
+symbols correctly.
 
 ## Requirements
 
