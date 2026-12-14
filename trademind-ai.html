@@ -7456,6 +7456,18 @@ BOOT.showAuth = function(step){
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: name, email: email, password: pw }),
       }).then(async function(r){
+        if (r.status === 404) {
+          var salt = U.uid();
+          U.hashPassword(pw, salt, function(hash){
+            TM.state.user = { name: name, email: email, passHash: hash, salt: salt, mfaSecret: null, createdAt: Date.now() };
+            TM.state.session = { startedAt: Date.now(), expiresAt: Date.now() + SESSION_MS };
+            TM.audit('USER_REGISTERED', email);
+            TM.persist();
+            UI.toast('Local account created — welcome, ' + name, 'ok');
+            BOOT.showApp();
+          });
+          return;
+        }
         var j = await r.json();
         if (!r.ok) throw new Error(j.error || 'Registration failed');
         TM.serverAuthenticated = true;
@@ -7511,6 +7523,31 @@ BOOT.showAuth = function(step){
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: email, password: pw }),
     }).then(async function(r){
+      if (r.status === 404) {
+        if (!TM.state.user || email !== TM.state.user.email) throw new Error('Invalid credentials');
+        U.hashPassword(pw, TM.state.user.salt, function(hash){
+          if (hash !== TM.state.user.passHash) {
+            TM.state.loginFails.count++;
+            if (TM.state.loginFails.count >= 5) {
+              TM.state.loginFails = { count: 0, until: Date.now() + 5 * 60000 };
+              TM.audit('LOGIN_LOCKOUT', email);
+              UI.toast('Too many attempts — locked for 5 minutes', 'err');
+            } else {
+              UI.toast('Invalid credentials (' + TM.state.loginFails.count + '/5)', 'err');
+            }
+            TM.persist();
+            BOOT.showAuth('login');
+            return;
+          }
+          TM.serverAuthenticated = false;
+          TM.state.loginFails = { count: 0, until: 0 };
+          TM.state.session = { startedAt: Date.now(), expiresAt: Date.now() + SESSION_MS };
+          TM.audit('LOGIN_OK', email);
+          TM.persist();
+          BOOT.showApp();
+        });
+        return;
+      }
       var j = await r.json();
       if (!r.ok) throw new Error(j.error || 'Invalid credentials');
       TM.serverAuthenticated = true;
