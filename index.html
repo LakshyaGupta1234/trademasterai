@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TradeMind AI — Autonomous Investment &amp; Trading Platform — Live Market Data</title>
+<title>TradeMind AI — Autonomous Investment &amp; Trading Platform — Latest Market Data</title>
 <style>
 /* ============ TradeMind AI — design system ============ */
 :root{
@@ -338,7 +338,7 @@ canvas.cv.lg{height:340px}
 <body>
 <div class="banner" id="demoBanner">
   <span class="b-dot"></span>
-  <span><b>REAL MARKET DATA</b> — live quotes, OHLC history, reported financials and news from Yahoo Finance via your local bridge (<span class="num">python3 trademind-server.py</span>). Paper trading executes at real prices; live broker trading remains disabled. <span class="src-tag" style="background:#ffffff14;color:#9fe8b0">LIVE FEED</span></span>
+  <span><b>REAL MARKET DATA</b> — latest available quotes, OHLC history, reported financials and news from Yahoo Finance via the TradeMind API. Timestamps are shown; this is not a streaming feed. Paper trading only; live broker trading is disabled. <span class="src-tag" style="background:#ffffff14;color:#9fe8b0">TIMESTAMPED FEED</span></span>
   <span class="sp"></span>
   <span id="bannerClock" class="num" style="opacity:.75"></span>
 </div>
@@ -353,12 +353,12 @@ canvas.cv.lg{height:340px}
       <div class="logo-mark">TM</div>
       <div>
         <div class="nm">TradeMind AI</div>
-        <div class="ver">v2.0.0 · live data</div>
+        <div class="ver">v2.0.0 · timestamped market data</div>
       </div>
     </div>
     <div class="side-scroll" id="nav"></div>
     <div class="side-foot">
-      <div>Local bridge · data from Yahoo Finance</div>
+      <div>Yahoo Finance data feed · request-based</div>
       <div class="mode-line"><span class="dot gray" id="modeDot"></span><span id="modeLabel">Analysis mode</span></div>
     </div>
   </aside>
@@ -834,7 +834,7 @@ TM.net = {
   yahoo: async function(path){
     // path like '/v8/finance/chart/AAPL?range=1d&interval=5m'
     if (TM.net.mode !== 'bridge')
-      throw new Error('data bridge unavailable — check the connection or start the data bridge');
+      throw new Error('market-data API unavailable — check the connection');
     var r = await fetch('/api/yahoo' + path);
     if (!r.ok) throw new Error('upstream ' + r.status);
     var j = await r.json();
@@ -1388,7 +1388,7 @@ D.ensureNews = async function(mkt){
   if (cached && (Date.now() - cached.a) < 10 * 60000) return cached;
   if (TM.net.mode !== 'bridge'){
     D._news[mkt] = { a: 0, items: [], unavailable: true,
-      reason: 'Live news needs the data bridge. Yahoo RSS does not allow direct browser access.' };
+      reason: 'Yahoo Finance news API is unavailable. Yahoo RSS does not allow direct browser access.' };
     return D._news[mkt];
   }
   try{
@@ -1400,7 +1400,7 @@ D.ensureNews = async function(mkt){
         link: it.link, ts: it.pubTs * 1000, kind: 'news', source: 'Yahoo Finance RSS', sentiment: newsSentiment(it.title) };
     })};
   } catch (e){
-    D._news[mkt] = { a: 0, items: [], unavailable: true, reason: 'News feed unreachable — bridge is not running or offline.' };
+    D._news[mkt] = { a: 0, items: [], unavailable: true, reason: 'Yahoo Finance news feed is unreachable.' };
   }
   D.persist();
   return D._news[mkt];
@@ -1523,14 +1523,14 @@ D.refresh = async function(){
 
 D.sourceDoc = function(){
   return [
-    { name: 'Yahoo Finance — chart & spark (quotes, OHLC, indices, FX)', kind: 'market data', status: TM.net.mode === 'bridge' ? 'live via local bridge' : 'unavailable (bridge not running)',
-      free: 'free, keyless, unofficial', delay: 'varies by exchange (timestamps shown)', rate: 'paced via bridge (≥120ms spacing) + cache',
+    { name: 'Yahoo Finance — chart & spark (quotes, OHLC, indices, FX)', kind: 'market data', status: TM.net.mode === 'bridge' ? 'latest available via TradeMind API' : 'unavailable (data API unreachable)',
+     free: 'free, keyless, unofficial', delay: 'varies by exchange (timestamps shown; not streaming)', rate: 'paced upstream requests + cache',
       coverage: '46 instruments (NSE/NYSE/NASDAQ), 2y daily + intraday, real dividend events', license: 'public endpoints — personal use; not for redistribution' },
-    { name: 'Yahoo Finance — fundamentals timeseries', kind: 'fundamentals', status: TM.net.mode === 'bridge' ? 'live' : 'unavailable',
+    { name: 'Yahoo Finance — fundamentals timeseries', kind: 'fundamentals', status: TM.net.mode === 'bridge' ? 'latest reported data' : 'unavailable',
       free: 'free, keyless', delay: 'reported financials (quarterly)', rate: 'cached 24h',
       coverage: 'TTM net income, operating income, gross profit, debt, equity, shares, FCF → PE/PB/ROE/ROCE/D-E/growth', license: 'public endpoints — personal use' },
-    { name: 'Yahoo Finance — RSS headlines', kind: 'news', status: D._news.IN && D._news.IN.items && D._news.IN.items.length ? 'live' : 'unavailable',
-      free: 'free', delay: 'near-real-time', rate: 'cached 10 min', coverage: 'per-symbol + market feeds via bridge', license: 'links to publisher content' },
+    { name: 'Yahoo Finance — RSS headlines', kind: 'news', status: D._news.IN && D._news.IN.items && D._news.IN.items.length ? 'latest headlines' : 'unavailable',
+      free: 'free', delay: 'near-real-time', rate: 'cached 10 min', coverage: 'per-symbol + market feeds via TradeMind API', license: 'links to publisher content' },
     { name: 'Frankfurter (ECB reference rates)', kind: 'FX fallback', status: 'standby', free: 'free',
       delay: 'ECB daily', rate: 'n/a', coverage: 'USD/INR fallback when Yahoo FX fails', license: 'open' },
     { name: 'TradeMind Paper Broker', kind: 'broker', status: 'connected', free: 'free (local)', delay: 'instant',
@@ -2969,7 +2969,7 @@ BT.run = function(cfg){
       bars: bars.length, from: equitySeries[0] ? equitySeries[0].t : null,
       to: equitySeries[nEq - 1] ? equitySeries[nEq - 1].t : null,
       feesOn: feesOn, slipOn: slipOn, startEq: startEq, finalEq: +finalEq.toFixed(2),
-      determinism: 'seeded synthetic series "' + mkt + ':' + sym + '" — identical inputs ⇒ identical results',
+      determinism: 'real cached history "' + mkt + ':' + sym + '" — identical bars and settings ⇒ identical results',
       generatedAt: Date.now()
     },
     metrics: Object.assign(m, tp, { benchRet: benchM ? benchM.totalRet : null,
@@ -2987,7 +2987,7 @@ function T_rs(a, b){ return TM.ta.relativeStrength(a, b); }
 /* ==================================================================
    TradeMind AI — 10_agents.js  (REAL DATA EDITION)
    Multi-agent research & trading pipeline over LIVE market data
-   (Yahoo Finance via the local bridge). Quality/value scores and
+   (Yahoo Finance via the TradeMind API). Quality/value scores and
    valuation scenarios are computed from REAL reported financials;
    technical analysis runs on REAL OHLC bars; news is REAL (RSS).
    Every proposal passes the independent risk manager; execution is
@@ -3140,7 +3140,7 @@ AG.researchReport = function(mkt, sym){
     news: news, quality: AG.qualityScore(mkt, sym), value: AG.valueScore(mkt, sym),
     opportunity: (f && q) ? AG.opportunity(mkt, sym) : null,
     verdict: verdict, stance: stance,
-    asOf: q ? U.fmtDateTime(q.asOf) : M.asOf(mkt), source: 'Yahoo Finance (live)'
+    asOf: q ? U.fmtDateTime(q.asOf) : M.asOf(mkt), source: 'Yahoo Finance (timestamped)'
   };
 };
 
@@ -3162,7 +3162,7 @@ AG.runScan = async function(opts){
 
   /* --- hydration (skipped in cacheOnly / offline mode) --- */
   if (!opts.cacheOnly && !offline){
-    prog(0, 'fetching live quotes…');
+    prog(0, 'fetching latest available quotes…');
     await D.refreshQuotes().catch(function(){});
     await D.ensureIndices().catch(function(){});
     await D.ensureFx().catch(function(){});
@@ -3194,7 +3194,7 @@ AG.runScan = async function(opts){
     var br = M.breadth(mkt);
     if (idx){
       gFind.push({ text: M.MK[mkt].name + ': ' + idx.name + ' ' + U.fmtNum(idx.value, 2) + ' (' + U.fmtPct(idx.chgPct, 2, true) + '), breadth ' + br.adv + '▲ / ' + br.dec + '▼ of ' + br.loaded + ' loaded — as of ' + U.fmtDateTime(idx.t),
-        evidence: [(mkt === 'IN' ? '^NSEI' : '^GSPC') + ' live via bridge'] });
+        evidence: [(mkt === 'IN' ? '^NSEI' : '^GSPC') + ' via Yahoo Finance API'] });
     } else {
       gFind.push({ text: M.MK[mkt].name + ': index data not loaded yet.', evidence: ['hydration pending'] });
     }
@@ -3204,7 +3204,7 @@ AG.runScan = async function(opts){
   });
   gFind.push({ text: 'FX (real): USD/INR ' + M.fx().toFixed(4) + (M.fxSource() ? ' — ' + M.fxSource() : '') + '. Cross-account totals use this real rate and remain informational only.',
     evidence: [M.fxSource() || 'cached FX'] });
-  agent('global', 'Both markets scanned on live quotes; FX and indices are real feed values.', gFind);
+  agent('global', 'Both markets scanned using timestamped quotes; FX and indices use reported market data.', gFind);
 
   /* --- 2. Technical Analyst (real bars) --- */
   var tFind = [];
@@ -3250,7 +3250,7 @@ AG.runScan = async function(opts){
         return r.inst.sym + ' (D/E ' + D.fundamentals(r.inst.mkt, r.inst.sym).de_ratio.toFixed(2) + ')'; }).join(', ') + '.',
       evidence: ['balance-sheet screen on reported data'] });
   } else {
-    fFind.push({ text: 'No fundamentals cached yet — the strategist hydrates them per scan when the bridge is running.', evidence: ['awaiting fundamentals fetch'] });
+    fFind.push({ text: 'No fundamentals cached yet — the strategist loads reported financials when the Yahoo Finance API is available.', evidence: ['awaiting fundamentals fetch'] });
   }
   agent('fund', ranked.length + ' companies scored on real reported financials.', fFind);
 
@@ -3260,7 +3260,7 @@ AG.runScan = async function(opts){
     var agg = TM.news.aggregate(mkt);
     var top = TM.news.latest(mkt, 3);
     if (agg.unavailable){
-      nFind.push({ text: M.MK[mkt].name + ' news unavailable — ' + agg.reason, evidence: ['requires bridge'] });
+      nFind.push({ text: M.MK[mkt].name + ' news unavailable — ' + agg.reason, evidence: ['requires Yahoo Finance API'] });
     } else if (top.length){
       nFind.push({ text: M.MK[mkt].name + ' sentiment ' + (agg.score >= 0.1 ? 'positive' : agg.score <= -0.1 ? 'negative' : 'neutral') + ' (' + (agg.score >= 0 ? '+' : '') + agg.score.toFixed(2) + ') across ' + agg.count + ' real headlines; latest: “' + top[0].headline + '”.',
         evidence: top.slice(0, 2).map(function(x){ return U.fmtDateTime(x.ts) + ' — Yahoo RSS'; }) });
@@ -3425,9 +3425,9 @@ AG.runScan = async function(opts){
   if (offline && report.signals.filter(function(s){ return s.direction === 'BUY'; }).length === 0){
     report.signals.push({
       id: U.uid(), ts: Date.now(), market: 'Both', mkt: 'IN', symbol: '—', exchange: '—', cur: '—',
-      direction: 'NO TRADE', strategy: { id: 'none', name: 'No live data', class: '—', params: {} },
+      direction: 'NO TRADE', strategy: { id: 'none', name: 'No quote data', class: '—', params: {} },
       entry: null, stopLoss: null, target: null, positionSize: { qty: 0, mode: 'n/a' }, rr: null, estCosts: { roundTrip: null },
-      timeHorizon: 'n/a', explanation: 'The data bridge is not running — no real market data is available, and the platform never trades on fabricated data. Start it with: python3 trademind-server.py',
+      timeHorizon: 'n/a', explanation: 'The Yahoo Finance data API is unavailable — no real market data is available, and the platform never trades on fabricated data.',
       dataFreshness: 'unavailable', invalidation: 'n/a', risk: { ok: false, failed: ['DATA: no bridge'] }, status: 'info', horizonClass: 'none'
     });
   } else if (report.signals.filter(function(s){ return s.direction === 'BUY'; }).length === 0){
@@ -3447,7 +3447,7 @@ AG.runScan = async function(opts){
   TM.state.sim.lastScan = report.ts;
   report.durationMs = Date.now() - t0;
   TM.audit('AGENT_SCAN', 'signals=' + report.signals.length + ' approved=' + approved + ' rejected=' + rejected + (offline ? ' OFFLINE' : ''));
-  TM.notify('agents', 'AI scan complete on live data', report.signals.length + ' signal(s) · ' + approved + ' risk-approved · ' + (report.durationMs / 1000).toFixed(1) + 's');
+  TM.notify('agents', 'AI scan complete on latest available data', report.signals.length + ' signal(s) · ' + approved + ' risk-approved · ' + (report.durationMs / 1000).toFixed(1) + 's');
   TM.persist();
   return report;
 };
@@ -3463,7 +3463,7 @@ AG.execSignal = function(signalId){
   if (s.status === 'rejected-by-risk') return { ok: false, error: 'Signal was rejected by the risk engine' };
   if (!s.risk || !s.risk.ok) return { ok: false, error: 'Signal failed risk validation' };
   var q = M.quote(s.mkt, s.symbol);
-  if (!q) return { ok: false, error: 'No live quote — connect the data bridge and re-scan' };
+  if (!q) return { ok: false, error: 'No market quote — wait for the Yahoo Finance data API and re-scan' };
   var r = B.place({
     mkt: s.mkt, sym: s.symbol, side: 'BUY', qty: s.positionSize.qty || 1, type: 'MARKET',
     sl: s.stopLoss, tp: s.target, strategy: { name: s.strategy.name, class: s.strategy.class }, signalId: s.id
@@ -3582,7 +3582,7 @@ var U = TM.util, M = TM.market, T = TM.ta, B = TM.broker, AG = TM.agents;
 var C = TM.chat = {};
 
 var CLASSES = {
-  v: { cls: 'v', label: 'VERIFIED-LIVE', title: 'Value computed directly from live market data (Yahoo Finance)' },
+  v: { cls: 'v', label: 'VERIFIED-QUOTE', title: 'Value computed from a timestamped Yahoo Finance quote' },
   h: { cls: 'h', label: 'HISTORICAL', title: 'Past real OHLC bars' },
   e: { cls: 'e', label: 'ESTIMATE', title: 'Statistical estimate with stated assumptions' },
   o: { cls: 'o', label: 'AI OPINION', title: 'Generated judgement — not a recommendation' }
@@ -3590,11 +3590,11 @@ var CLASSES = {
 
 C.tag = function(k){ var c = CLASSES[k]; return '<span class="eq-pill ' + c.cls + '" title="' + c.title + '">' + c.label + '</span>'; };
 
-function cite(txt){ return '<div class="msg-meta">Sources: ' + txt + ' · <span style="opacity:.8">Yahoo Finance via local bridge — timestamps shown per value</span></div>'; }
+function cite(txt){ return '<div class="msg-meta">Sources: ' + txt + ' · <span style="opacity:.8">Yahoo Finance via TradeMind API — timestamps shown per value</span></div>'; }
 function money(v, cur){ return U.fmtMoney(v, cur); }
 function offlineNote(){
   return TM.net.mode !== 'bridge'
-    ? '<div class="fs11" style="color:var(--amb);margin-top:6px">⚠ Data bridge not running — answers use the last cached real data. Start it with: <b>python3 trademind-server.py</b></div>'
+    ? '<div class="fs11" style="color:var(--amb);margin-top:6px">⚠ Yahoo Finance data API unavailable — answers use the last cached real data.</div>'
     : '';
 }
 function tbl(headers, rows){
@@ -3651,7 +3651,7 @@ function hUS(){
 }
 function hStrongest(mkt){
   var qs = M.quotesAll(mkt).sort(function(a, b){ return b.chgPct - a.chgPct; }).slice(0, 8);
-  if (!qs.length) return { html: '<p>No live quotes loaded for this market yet.</p>' + offlineNote() };
+  if (!qs.length) return { html: '<p>No quote data is available for this market yet.</p>' + offlineNote() };
   return {
     html: '<h4>Strongest ' + M.MK[mkt].name + ' stocks today ' + C.tag('v') + '</h4>' +
       tbl(['#', 'Symbol', 'Last', 'Change', 'RSI(14)', 'Above 50-SMA?'], qs.map(function(q, i){
@@ -3662,7 +3662,7 @@ function hStrongest(mkt){
           s && s.aboveSma50 ? 'Yes' : (s ? 'No' : '—')];
       })) +
       '<div class="fs11 muted">Real moves as of ' + U.fmtDateTime(qs[0].asOf) + '. RSI/200-SMA need cached OHLC history (open a symbol chart once).</div>' +
-      cite('live quotes (spark batch), technical snapshot on real daily bars')
+      cite('timestamped Yahoo Finance quotes (spark batch), technical snapshot on real daily bars')
   };
 }
 function hUndervalued(mkt){
@@ -3713,8 +3713,8 @@ function hCompare(aSym, bSym){
         ['RSI(14)', sa ? sa.rsi.toFixed(0) : '—', sb ? sb.rsi.toFixed(0) : '—'],
         ['200-SMA trend', sa ? (sa.aboveSma200 ? 'Above' : 'Below') : '—', sb ? (sb.aboveSma200 ? 'Above' : 'Below') : '—']
       ]) +
-      '<div class="fs11 muted">Different markets & currencies — never combine into one total. All figures are real (live quotes, reported financials).</div>' +
-      cite('live quotes + Yahoo reported financials + real daily bars')
+      '<div class="fs11 muted">Different markets & currencies — never combine into one total. All figures use real, timestamped quotes and reported financials.</div>' +
+      cite('timestamped Yahoo Finance quotes + reported financials + real daily bars')
   };
 }
 function hAnalyze(symQuery){
@@ -3727,13 +3727,13 @@ function hAnalyze(symQuery){
   return {
     html: '<h4>' + r.inst.name + ' (' + hit.sym + ' · ' + r.inst.exch + ') ' + C.tag('v') + '</h4>' +
       '<ul>' +
-      (q ? '<li>Price <b>' + money(q.price, q.cur) + '</b> (' + U.fmtPct(q.chgPct, 2, true) + ' today, real, as of ' + U.fmtDateTime(q.asOf) + ')</li>' : '<li>No live quote cached</li>') +
+      (q ? '<li>Price <b>' + money(q.price, q.cur) + '</b> (' + U.fmtPct(q.chgPct, 2, true) + ' today, real, as of ' + U.fmtDateTime(q.asOf) + ')</li>' : '<li>No quote cached</li>') +
       (r.snap ? '<li>Technical: RSI ' + r.snap.rsi.toFixed(0) + ', MACD hist ' + r.snap.macdHist.toFixed(2) + ', ADX ' + r.snap.adx.toFixed(0) + ', ' + (r.snap.aboveSma200 ? 'above' : 'below') + ' 200-SMA ' + C.tag('v') + '</li>' : '<li>Technical: no OHLC history cached yet</li>') +
       (f ? '<li>Fundamentals: quality ' + (r.quality != null ? r.quality : '—') + '/100, P/E ' + (f.pe != null ? f.pe.toFixed(1) : '—') + ', ROE ' + (f.roe != null ? f.roe.toFixed(1) + '%' : '—') + ', D/E ' + (f.de_ratio != null ? f.de_ratio.toFixed(2) : '—') + ' (reported financials) ' + C.tag('v') + '</li>' : '<li>Fundamentals: not fetched yet</li>') +
       (sc ? '<li>Valuation scenarios (' + r.opportunity.horizonYears + 'y horizon): bull ' + money(sc.bull.target, q.cur) + ' / base ' + money(sc.base.target, q.cur) + ' / bear ' + money(sc.bear.target, q.cur) + ' — scenario maths on real EPS, not forecasts ' + C.tag('e') + '</li>' : '') +
       '<li>Agent stance: <b>' + r.stance + '</b> — ' + U.esc(r.verdict) + ' ' + C.tag('o') + '</li>' +
       (r.sr.supports.length ? '<li>Support ' + r.sr.supports[0].toFixed(2) + ' / resistance ' + (r.sr.resistances[0] != null ? r.sr.resistances[0].toFixed(2) : '—') + ' (real bars) ' + C.tag('e') + '</li>' : '') +
-      '</ul>' + cite('live quote, real daily bars, Yahoo reported financials')
+      '</ul>' + cite('timestamped quote, real daily bars, Yahoo reported financials')
   };
 }
 function hLongTerm(){
@@ -3745,7 +3745,7 @@ function hLongTerm(){
     });
   });
   if (!list.length){
-    return { html: '<p>No fundamentals loaded yet — open Investment Opportunities once (with the bridge running) to fetch real reported financials, then ask again.</p>' + offlineNote() };
+    return { html: '<p>No fundamentals loaded yet — open Investment Opportunities once to fetch reported financials, then ask again.</p>' + offlineNote() };
   }
   list.sort(function(a, b){ return b.composite - a.composite; });
   var top = list.slice(0, 6);
@@ -3881,7 +3881,7 @@ function hHelp(){
       '<li>Explain: “why did the agent generate a signal on TCS?”</li>' +
       '<li>Portfolio: “analyze my portfolio”, “explain today’s profit and loss”, “what is my biggest portfolio risk?”</li>' +
       '<li>Benchmarks: “compare my strategy against NIFTY 50”, “compare my portfolio against the S&P 500”</li></ul>' +
-      '<div class="fs11 muted">Every answer labels its data class (VERIFIED-LIVE / HISTORICAL / ESTIMATE / AI OPINION). All quotes are real exchange data via Yahoo; timestamps are shown so you can judge freshness.</div>'
+      '<div class="fs11 muted">Every answer labels its data class (VERIFIED-QUOTE / HISTORICAL / ESTIMATE / AI OPINION). Quotes are real Yahoo Finance data and carry timestamps; this is not a streaming feed.</div>'
   };
 }
 
@@ -4014,7 +4014,7 @@ UI.freshBadge = function(q){
   var ageMin = (Date.now() - q.asOf) / 60000;
   var live = ageMin <= 15;
   return live
-    ? UI.badge('LIVE · ' + U.fmtTime(q.asOf), 'b-green')
+    ? UI.badge('QUOTE · ' + U.fmtTime(q.asOf), 'b-green')
     : UI.badge('DELAYED · ' + U.fmtDateTime(q.asOf), 'b-amber');
 };
 UI.empty = function(big, txt){ return '<div class="empty"><div class="big">' + big + '</div>' + txt + '</div>'; };
@@ -4422,7 +4422,7 @@ UI.updateBanner = function(){
   var bridge = TM.net.mode === 'bridge';
   var fx = TM.data && TM.data._fx ? TM.data._fx : null;
   if (banner && !TM.state.killSwitch) banner.classList.toggle('offline', !bridge);
-  b.innerHTML = (bridge ? '<span style="color:#9fe8b0">LIVE DATA · Yahoo Finance</span>' : '<span style="color:#ffd97a">DATA OFFLINE — data bridge unreachable</span>') +
+  b.innerHTML = (bridge ? '<span style="color:#9fe8b0">LATEST DATA · Yahoo Finance</span>' : '<span style="color:#ffd97a">DATA FEED OFFLINE — API unreachable</span>') +
     ' · USD/INR ' + (fx && fx.rate ? fx.rate.toFixed(4) : '—') +
     ' · data as-of ' + M.asOf('IN') + ' / ' + M.asOf('US');
 };
@@ -4437,7 +4437,7 @@ UI.updateKillUI = function(){
   } else {
     b.classList.remove('on'); b.innerHTML = '⏻ Kill switch';
     banner.classList.remove('kill');
-    banner.children[1].innerHTML = '<b>REAL MARKET DATA</b> — live quotes, OHLC history, reported financials and news from Yahoo Finance via your local bridge. Paper trading fills execute at real prices; nothing is fabricated.';
+    banner.children[1].innerHTML = '<b>REAL MARKET DATA</b> — latest available quotes, OHLC history, reported financials and news from Yahoo Finance via the TradeMind API. Timestamps are shown; this is not a streaming feed. Paper trading only; live broker trading is disabled.';
   }
   UI.updateBanner();
 };
@@ -4615,7 +4615,7 @@ UI.bindSignalActions = function(root){
    ================================================================== */
 TM.views.overview = {
   title: 'Overview',
-  sub: 'Unified dashboard · paper accounts · live market data',
+  sub: 'Unified dashboard · paper accounts · latest available market data',
   render: function(root){
     var eIN = B.equity('IN'), eUS = B.equity('US');
     var pIN = B.performance('IN'), pUS = B.performance('US');
@@ -4674,19 +4674,19 @@ TM.views.overview = {
       var idx = M.indices(mkt);
       return '<div class="card"><div class="card-h">' + UI.sessionDot(s.phase) + '<div class="card-t">' + M.MK[mkt].name + '</div>' +
         '<span class="fs11 dim">' + s.localTime + ' local · ' + s.label + '</span>' +
-        '<span class="sp"></span>' + (TM.net.mode === 'bridge' ? UI.badge('LIVE · YAHOO', 'b-green') : UI.badge('BRIDGE OFFLINE', 'b-amber')) + '</div>' +
+        '<span class="sp"></span>' + (TM.net.mode === 'bridge' ? UI.badge('LATEST · YAHOO', 'b-green') : UI.badge('DATA API OFFLINE', 'b-amber')) + '</div>' +
         '<div class="card-b tight">' + UI.tbl(['Index', 'Value', 'Change', 'As of'],
           idx.map(function(i){
             return '<tr><td class="semi">' + U.esc(i.name) + '</td><td class="num">' + U.fmtNum(i.value, 2) + '</td>' +
               '<td class="num ' + (i.chgPct >= 0 ? 'up' : 'down') + '">' + U.fmtPct(i.chgPct, 2, true) + '</td>' +
               '<td class="fs11 dim num">' + U.fmtTime(i.t) + '</td></tr>';
-          }), { emptyIcon: '📡', emptyText: 'Loading live index data…' }) + '</div></div>';
+          }), { emptyIcon: '📡', emptyText: 'Loading latest available index data…' }) + '</div></div>';
     }
     function statusStrip(){
       return '<div class="card"><div class="card-b row" style="gap:16px">' +
         '<span class="pill"><span class="dot green"></span>Engine OK</span>' +
         '<span class="pill"><span class="dot ' + (TM.state.killSwitch ? 'red' : 'green') + '"></span>' + (TM.state.killSwitch ? 'KILL SWITCH ACTIVE' : 'Automation armed') + '</span>' +
-        '<span class="pill"><span class="dot ' + (TM.net.mode === 'bridge' ? 'green' : 'amber') + '"></span>Data: ' + (TM.net.mode === 'bridge' ? 'Yahoo Finance (live)' : 'bridge offline') + '</span>' +
+        '<span class="pill"><span class="dot ' + (TM.net.mode === 'bridge' ? 'green' : 'amber') + '"></span>Data: ' + (TM.net.mode === 'bridge' ? 'Yahoo Finance (latest available)' : 'data API offline') + '</span>' +
         '<span class="pill"><span class="dot green"></span>Paper broker: connected (real prices)</span>' +
         '<span class="pill"><span class="dot gray"></span>Live brokers: none connected</span>' +
         '<span class="pill">Last scan: ' + (TM.state.sim.lastScan ? U.fmtDateTime(TM.state.sim.lastScan) : 'never') + '</span>' +
@@ -4753,7 +4753,7 @@ TM.views.overview = {
     }
     UI.qs('#quickScan', root).onclick = async function(){
       var btn = this;
-      btn.disabled = true; btn.textContent = '⟳ Scanning live data…';
+      btn.disabled = true; btn.textContent = '⟳ Scanning latest data…';
       await AG.runScan({ onProgress: function(i, label){ btn.textContent = '⟳ ' + label; } });
       btn.disabled = false; btn.textContent = '▶ Run AI scan';
       UI.renderRoute();
@@ -4812,8 +4812,8 @@ TM.views.agents = {
         '<div class="card"><div class="card-h"><div class="card-t">Pipeline control</div>' +
           '<span class="badge ' + (TM.state.killSwitch ? 'b-red' : 'b-green') + '">' + (TM.state.killSwitch ? 'HALTED' : 'ARMED') + '</span></div>' +
           '<div class="card-b">' +
-            '<div class="row"><button class="btn pri" id="runScan">▶ Run full scan (9 agents, live data)</button>' +
-            '<button class="btn ghost" id="refreshData">↻ Refresh live quotes</button></div>' +
+            '<div class="row"><button class="btn pri" id="runScan">▶ Run full scan (9 agents, Yahoo Finance data)</button>' +
+            '<button class="btn ghost" id="refreshData">↻ Refresh quotes</button></div>' +
             '<div class="field mt12"><span class="lb">Autonomy level</span>' +
               '<div class="seg" id="autoSeg">' +
                 ['signal-only', 'semi-auto-paper', 'full-auto-paper'].map(function(a){
@@ -4822,8 +4822,8 @@ TM.views.agents = {
                 }).join('') + '</div>' +
               '<div class="fs11 dim mt4">Full-auto executes up to 3 risk-approved signals per scan on the PAPER account only, at real market prices. Live trading is gated off (no live broker connected).</div></div>' +
             '<div class="fs11 dim mt8">' + (TM.net.mode === 'bridge'
-              ? 'Live data: Yahoo Finance via the local bridge (quotes, real bars, reported financials, news).'
-              : '⚠ Bridge offline — scans run on cached data only. Start it with: python3 trademind-server.py') + ' The pipeline is rule-based and deterministic — no external LLM is called.</div>' +
+              ? 'Latest available data: Yahoo Finance via the TradeMind API (timestamps shown; not streaming).'
+              : '⚠ Yahoo Finance API unavailable — scans run on cached data only.') + ' The pipeline is rule-based and deterministic — no external LLM is called.</div>' +
             (run ? '<div class="fs11 dim mt4">Last scan: ' + U.fmtDateTime(run.ts) + ' · ' + (run.durationMs / 1000).toFixed(1) + 's · ' + run.signals.length + ' signals · ' + run.opportunities.length + ' opportunities</div>' : '') +
           '</div></div>' +
         '<div class="card"><div class="card-h"><div class="card-t">Agent configuration</div><span class="fs11 dim">Agents 7 & 8 are always-on safety gates</span></div>' +
@@ -4856,7 +4856,7 @@ TM.views.agents = {
     drawPipe();
     UI.qs('#runScan', root).onclick = async function(){
       var btn = UI.qs('#runScan', root);
-      btn.disabled = true; btn.textContent = '⟳ Scanning live data…';
+      btn.disabled = true; btn.textContent = '⟳ Scanning latest data…';
       var i = 0;
       var iv = setInterval(function(){
         drawPipe(i % AG.AGENTS.length);
@@ -4869,16 +4869,16 @@ TM.views.agents = {
       } });
       clearInterval(iv);
       drawPipe();
-      UI.qs('#scanProgress', root).textContent = 'done in ' + (run2.durationMs / 1000).toFixed(1) + 's (live data)';
-      btn.disabled = false; btn.textContent = '▶ Run full scan (9 agents, live data)';
+      UI.qs('#scanProgress', root).textContent = 'done in ' + (run2.durationMs / 1000).toFixed(1) + 's (latest available data)';
+      btn.disabled = false; btn.textContent = '▶ Run full scan (9 agents, Yahoo Finance data)';
       renderReport(run2);
     };
     UI.qs('#refreshData', root).onclick = async function(){
       var btn = this;
       btn.disabled = true; btn.textContent = '⟳ Refreshing…';
       await TM.data.refresh().catch(function(){});
-      btn.disabled = false; btn.textContent = '↻ Refresh live quotes';
-      UI.toast('Live quotes refreshed', 'ok');
+      btn.disabled = false; btn.textContent = '↻ Refresh quotes';
+      UI.toast('Yahoo Finance data refreshed', 'ok');
       UI.renderRoute();
     };
     UI.qsa('#autoSeg button', root).forEach(function(b){
@@ -5025,7 +5025,7 @@ function sessionStrip(mkt){
     '<span class="pill">' + M.MK[mkt].exchanges.join(' + ') + ' · ' + M.MK[mkt].cur + '</span>' +
     (mkt === 'US' ? '<span class="pill">' + M.MK.US.preLabel + '</span><span class="pill">' + M.MK.US.postLabel + '</span>' : '<span class="pill">' + M.MK.IN.preLabel + '</span>') +
     '<span class="pill" title="Indicative holiday subset — verify with the exchange calendar">📅 Holidays: ' + (holList.length ? U.esc(holList.join(' · ')) : 'none') + ' (indicative)</span>' +
-    '<span class="sp"></span>' + (TM.net.mode === 'bridge' ? UI.badge('LIVE DATA · Yahoo', 'b-green') : UI.badge('BRIDGE OFFLINE', 'b-amber')) + '</div></div>';
+    '<span class="sp"></span>' + (TM.net.mode === 'bridge' ? UI.badge('LATEST DATA · Yahoo', 'b-green') : UI.badge('DATA API OFFLINE', 'b-amber')) + '</div></div>';
 }
 
 /* ---------- shared: market overview blocks ---------- */
@@ -5033,8 +5033,8 @@ function indexCards(mkt){
   var idx = M.indices(mkt);
   if (!idx.length){
     return '<div class="card mb12"><div class="card-b">' + UI.empty('📡', TM.net.mode === 'bridge'
-      ? 'Loading live index data from Yahoo Finance…'
-      : 'Index data offline — start the bridge with <b>python3 trademind-server.py</b> and reopen this view.') + '</div></div>';
+      ? 'Loading latest available index data from Yahoo Finance…'
+      : 'Index data unavailable — try again when the Yahoo Finance API is reachable.') + '</div></div>';
   }
   return '<div class="grid g3 mb12">' + idx.map(function(i){
     var s = M.indexSeries(mkt, i.sym);
@@ -5116,7 +5116,7 @@ V.global = {
           var idx = M.indices(mkt)[0];
           if (!idx) return '<div class="card"><div class="card-h">' + UI.sessionDot(s.phase) + '<div class="card-t">' + M.MK[mkt].name + '</div>' +
             '<span class="fs11 dim">' + s.localTime + ' · ' + s.label + '</span></div>' +
-            '<div class="card-b">' + UI.empty('📡', 'Loading live index data…') + '</div></div>';
+            '<div class="card-b">' + UI.empty('📡', 'Loading latest available index data…') + '</div></div>';
           return '<div class="card"><div class="card-h">' + UI.sessionDot(s.phase) + '<div class="card-t">' + M.MK[mkt].name + '</div>' +
             '<span class="fs11 dim">' + s.localTime + ' · ' + s.label + '</span></div>' +
             '<div class="card-b"><div class="row between"><div class="stat-v" style="font-size:26px">' + U.fmtNum(idx.value, 2) + '</div>' + UI.delta(idx.chgPct) + '</div>' +
@@ -5125,7 +5125,7 @@ V.global = {
         }).join('') +
       '</div>' +
       '<div class="grid g2 mb12">' +
-        '<div class="card"><div class="card-h"><div class="card-t">FX & macro inputs</div>' + UI.badge('FX: LIVE MARKET RATE', 'b-green') + '</div>' +
+        '<div class="card"><div class="card-h"><div class="card-t">FX & macro inputs</div>' + UI.badge('FX: LATEST AVAILABLE RATE', 'b-green') + '</div>' +
           '<div class="card-b">' +
             '<div class="klist mb8">' +
             '<div class="kv"><span class="k">USD/INR (real)</span><span class="v num">' + M.fx().toFixed(4) + '</span></div>' +
@@ -5262,7 +5262,7 @@ V.screener = {
             '<td class="num">' + (r.s ? r.s.rsi.toFixed(0) : '—') + '</td>' +
             '<td class="num">' + (r.f && r.f.divYield != null ? r.f.divYield.toFixed(2) : '—') + '</td>' +
             '<td>' + (r.s ? (r.s.aboveSma200 ? '<span class="up">▲</span>' : '<span class="down">▼</span>') : '—') + '</td></tr>';
-        }), { emptyIcon: '⌕', emptyText: 'No instruments match these filters. Note: P/E, quality and dividend filters need fundamentals loaded (open Investment Opportunities or run a scan once with the bridge running; ' + fundLoaded + ' loaded so far).' });
+        }), { emptyIcon: '⌕', emptyText: 'No instruments match these filters. Note: P/E, quality and dividend filters need fundamentals loaded (open Investment Opportunities or run a scan once; ' + fundLoaded + ' loaded so far).' });
       UI.qsa('#fResults [data-open]', root).forEach(function(tr){
         tr.onclick = function(){ var p = tr.getAttribute('data-open').split(':'); V.stockDetail.open(p[0], p[1]); };
       });
@@ -5293,9 +5293,9 @@ V.stockDetail = {
     var s = M.session(mkt);
     if (!q){
       // no live quote yet — fetch it, then reopen
-      UI.toast('Loading live data for ' + sym + '…');
+      UI.toast('Loading latest available data for ' + sym + '…');
       TM.data.ensureQuoteFull(mkt, sym).then(function(){ UI.stockModal(mkt, sym); })
-        .catch(function(){ UI.toast('No data available for ' + sym + ' (bridge offline?)', 'err'); });
+        .catch(function(){ UI.toast('No data available for ' + sym + ' (Yahoo Finance API unavailable)', 'err'); });
       return;
     }
     var m = UI.modal({
@@ -5345,9 +5345,9 @@ V.stockDetail = {
       });
       // fetch history for this timeframe if stale, then draw
       var haveBars = (tf === '1d' ? M.series(mkt, sym) : M.intraday(mkt, sym, tf)).length;
-      if (!haveBars) UI.qs('#chartMeta', body).textContent = 'loading live data…';
+      if (!haveBars) UI.qs('#chartMeta', body).textContent = 'loading latest available data…';
       TM.data.ensureHistory(mkt, sym, tf).then(function(){ draw(); }).catch(function(){
-        UI.qs('#chartMeta', body).textContent = 'data unavailable (bridge offline?)';
+        UI.qs('#chartMeta', body).textContent = 'data unavailable (Yahoo Finance API unreachable)';
         if (haveBars) draw();
       });
       function draw(){
@@ -5428,7 +5428,7 @@ V.stockDetail = {
         TM.data.ensureFundamentals(mkt, sym).then(function(r){
           if (!body.isConnected) return;
           if (r) tabFund(); else body.innerHTML = UI.empty('⚠', 'No fundamentals available for ' + sym + ' right now.');
-        }).catch(function(){ if (body.isConnected) body.innerHTML = UI.empty('⚠', 'Fundamentals unavailable (bridge offline or no data).'); });
+        }).catch(function(){ if (body.isConnected) body.innerHTML = UI.empty('⚠', 'Fundamentals unavailable (Yahoo Finance API unreachable or no reported data).'); });
         return;
       }
       var secPe = AG.sectorAvgPe(mkt, inst.sector);
@@ -5468,7 +5468,7 @@ V.stockDetail = {
         TM.news.ensureSymbol(mkt, sym).then(function(fetched){
           if (!body.isConnected) return;
           var list = fetched.length ? fetched : TM.news.forSymbol(mkt, sym);
-          if (!list.length){ body.innerHTML = UI.empty('📰', 'No recent headlines for ' + sym + (TM.net.mode !== 'bridge' ? ' (bridge offline — news needs the local server)' : '')); return; }
+          if (!list.length){ body.innerHTML = UI.empty('📰', 'No recent headlines for ' + sym + (TM.net.mode !== 'bridge' ? ' (Yahoo Finance news API unavailable)' : '')); return; }
           renderNews(list);
         });
         return;
@@ -5544,15 +5544,15 @@ V.stockDetail = {
 /* ==================================================================
    shared order ticket (used by stock modal + orders view)
    ================================================================== */
-UI.orderTicket = function(container, mkt, sym){
+UI.orderTicket = function(container, mkt, sym, onSubmit){
   var inst = M.bySymbol(mkt, sym);
   var q = M.quote(mkt, sym);
   var acct = mkt;
   var cur = M.MK[mkt].cur;
   if (!q){
-    container.innerHTML = UI.empty('📡', 'No live quote yet — loading real data…');
-    TM.data.ensureQuoteFull(mkt, sym).then(function(){ UI.orderTicket(container, mkt, sym); })
-      .catch(function(){ container.innerHTML = UI.empty('⚠', 'Data unavailable — bridge offline. Paper orders need a real quote and are never priced on fabricated data.'); });
+    container.innerHTML = UI.empty('📡', 'No quote available yet — loading real market data…');
+    TM.data.ensureQuoteFull(mkt, sym).then(function(){ UI.orderTicket(container, mkt, sym, onSubmit); })
+      .catch(function(){ container.innerHTML = UI.empty('⚠', 'Data unavailable — Yahoo Finance API offline. Paper orders need a real quote and are never priced on fabricated data.'); });
     return;
   }
   var hold = TM.state.paper[acct].positions[sym];
@@ -5656,6 +5656,7 @@ UI.orderTicket = function(container, mkt, sym){
     if (r.ok){
       UI.toast('Paper order submitted — ' + r.order.status, 'ok');
       est();
+      if (typeof onSubmit === 'function') onSubmit(r.order);
     } else if (r.risk){
       var failed = r.risk.checks.filter(function(c){ return !c.pass; });
       UI.modal({
@@ -5692,7 +5693,7 @@ var V = TM.views;
    ================================================================== */
 V.research = {
   title: 'AI Research',
-  sub: 'Traceable analysis on live data — every claim links to real source values',
+  sub: 'Traceable analysis on timestamped data — every claim links to real source values',
   render: function(root){
     var popular = ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY', 'AAPL', 'MSFT', 'NVDA', 'GOOGL'];
     var current = M.search('RELIANCE', 1)[0];
@@ -5722,7 +5723,7 @@ V.research = {
       var needQuote = !M.quote(mkt, sym);
       if (needHist || needFund || needQuote){
         box.innerHTML = '<div class="card"><div class="card-b">' + UI.empty('📡',
-          'Loading real data for ' + sym + ' (live quote' + (needHist ? ', 2y history' : '') + (needFund ? ', reported financials' : '') + ')…') + '</div></div>';
+          'Loading real data for ' + sym + ' (latest quote' + (needHist ? ', 2y history' : '') + (needFund ? ', reported financials' : '') + ')…') + '</div></div>';
         var jobs = [];
         if (needQuote) jobs.push(D.ensureQuoteFull(mkt, sym).catch(function(){}));
         if (needHist) jobs.push(D.ensureHistory(mkt, sym, '1d').catch(function(){}));
@@ -5734,7 +5735,7 @@ V.research = {
       }
       var r = AG.researchReport(mkt, sym);
       if (!r){
-        box.innerHTML = '<div class="card"><div class="card-b">' + UI.empty('⚠', 'No real data available for ' + sym + ' — is the bridge running? (python3 trademind-server.py)') + '</div></div>';
+        box.innerHTML = '<div class="card"><div class="card-b">' + UI.empty('⚠', 'No real data available for ' + sym + ' — Yahoo Finance API unavailable.') + '</div></div>';
         return;
       }
       var cur = M.MK[mkt].cur;
@@ -5775,7 +5776,7 @@ V.research = {
               '<div class="fs11 mt8" style="color:var(--amb)">' + U.esc(r.opportunity.invalidation) + '</div></div>' +
           '</div>'
           : '<p class="small muted mt12">Fundamentals not loaded for this symbol — technical context only.</p>') +
-          '<div class="divider"></div><div class="row"><span class="fs11 dim">Evidence: live quote, real daily bars, Yahoo reported financials · as of ' + U.esc(r.asOf) + '</span>' +
+          '<div class="divider"></div><div class="row"><span class="fs11 dim">Evidence: timestamped quote, real daily bars, Yahoo reported financials · as of ' + U.esc(r.asOf) + '</span>' +
           '<span class="sp"></span><button class="btn sm" id="rsTrade">Trade this (paper)</button></div>' +
         '</div></div>' +
         '<div class="card"><div class="card-h"><div class="card-t">Related real news</div>' + UI.badge('YAHOO RSS', 'b-green') + '</div><div class="card-b tight" id="rsNews"></div></div>';
@@ -5816,7 +5817,7 @@ V.signals = {
         '<div class="seg" id="sigMkt"><button data-v="All" class="on">Both</button><button data-v="IN">India</button><button data-v="US">USA</button></div>' +
         '<div class="seg" id="sigDir"><button data-v="All" class="on">All</button><button data-v="BUY">BUY</button><button data-v="SELL">SELL</button><button data-v="HOLD">HOLD</button><button data-v="NO TRADE">NO TRADE</button></div>' +
         '<div class="seg" id="sigSt"><button data-v="All" class="on">All</button><button data-v="new">New</button><button data-v="executed-paper">Executed</button><button data-v="rejected-by-risk">Rejected</button></div>' +
-        '<span class="sp"></span><button class="btn pri" id="sigScan">▶ Run AI scan (live data)</button>' +
+        '<span class="sp"></span><button class="btn pri" id="sigScan">▶ Run AI scan (latest available data)</button>' +
       '</div></div>' +
       '<div id="sigList" class="grid" style="gap:10px"></div>';
     function render(){
@@ -5840,9 +5841,9 @@ V.signals = {
     });
     UI.qs('#sigScan', root).onclick = async function(){
       var btn = this;
-      btn.disabled = true; btn.textContent = '⟳ Scanning live data…';
+      btn.disabled = true; btn.textContent = '⟳ Scanning latest data…';
       await AG.runScan({ onProgress: function(i, label){ btn.textContent = '⟳ ' + label; } });
-      btn.disabled = false; btn.textContent = '▶ Run AI scan (live data)';
+      btn.disabled = false; btn.textContent = '▶ Run AI scan (latest available data)';
       render();
     };
     render();
@@ -5906,7 +5907,7 @@ V.opportunities = {
       var list = horizon === 'all' ? opps : opps.filter(function(o){ return String(o.horizonYears) === horizon; });
       if (!list.length){
         listBox.innerHTML = list === opps && !opps.length
-          ? UI.empty('📡', TM.net.mode === 'bridge' ? 'Loading real financials…' : 'Bridge offline — start with: python3 trademind-server.py')
+          ? UI.empty('📡', TM.net.mode === 'bridge' ? 'Loading real financials…' : 'Yahoo Finance API unavailable')
           : UI.empty('💎', 'No opportunities at this horizon.');
         return;
       }
@@ -6187,7 +6188,7 @@ V.positions = {
       root.innerHTML =
         '<div class="card mb12"><div class="card-b row">' +
           '<span class="fs11 dim">' + pos.length + ' open position(s) across both paper accounts. Marks are REAL market prices (auto-refresh while the bridge runs); stops/targets/trailing are checked on every refresh, and real dividends are credited on ex-dates.</span>' +
-          '<span class="sp"></span><button class="btn sm" id="posAdvance">↻ Refresh live quotes now</button></div></div>' +
+          '<span class="sp"></span><button class="btn sm" id="posAdvance">↻ Refresh latest quotes now</button></div></div>' +
         (pos.length ? '<div class="grid g2" id="posCards"></div>' : UI.empty('📊', 'No open positions. Execute a signal or place an order from any stock page.'));
       if (!pos.length){ bindAdvance(); return; }
       UI.qs('#posCards', root).innerHTML = pos.map(function(p){
@@ -6225,7 +6226,7 @@ V.positions = {
             title: 'Stops for ' + pp[1], size: 'narrow',
             body: '<div class="field mb8"><span class="lb">Stop loss</span><input class="in" id="stSL" type="number" step="0.05" value="' + (p.sl || '') + '"></div>' +
               '<div class="field mb8"><span class="lb">Target</span><input class="in" id="stTP" type="number" step="0.05" value="' + (p.tp || '') + '"></div>' +
-              '<div class="field"><span class="lb">Trailing stop %</span><input class="in" id="stTR" type="number" step="0.1" min="0" max="20" value="' + (p.trail || '') + '"><span class="fs11 dim">Trail rises with price; never falls. Checked on every live quote refresh.</span></div>',
+              '<div class="field"><span class="lb">Trailing stop %</span><input class="in" id="stTR" type="number" step="0.1" min="0" max="20" value="' + (p.trail || '') + '"><span class="fs11 dim">Trail rises with price; never falls. Checked whenever quotes are refreshed.</span></div>',
             footer: '<button class="btn pri" id="stSave">Save</button>',
             onOpen: function(ov, close){
               UI.qs('#stSave', ov).onclick = function(){
@@ -6259,7 +6260,7 @@ V.positions = {
       if (b) b.onclick = async function(){
         b.disabled = true; b.textContent = '⟳ Refreshing…';
         await TM.data.refresh().catch(function(){});
-        b.disabled = false; b.textContent = '↻ Refresh live quotes now';
+        b.disabled = false; b.textContent = '↻ Refresh latest quotes now';
         render();
       };
     }
@@ -6358,7 +6359,7 @@ V.orders = {
       UI.qs('#ordSymRes', root).innerHTML = '';
       var inst = M.bySymbol(acct, sym);
       UI.qs('#ordTicket', root).innerHTML = '<div class="fs11 dim mb8">' + U.esc(inst.name) + ' · ' + inst.exch + ' · ' + inst.sector + '</div>';
-      TM.ui.orderTicket(UI.qs('#ordTicket', root), acct, sym);
+      TM.ui.orderTicket(UI.qs('#ordTicket', root), acct, sym, renderList);
     }
   }
 };
@@ -6424,7 +6425,7 @@ UI.btResults = function(box, res, compact){
         }), { emptyIcon: '📉', emptyText: 'No trades were generated.' }) + '</div></div>') +
     '<div class="card"><div class="card-b">' +
       res.warnings.map(function(w){ return '<div class="check-line"><span class="ck-ic" style="color:var(--amb)">▲</span><div class="fs11">' + U.esc(w) + '</div></div>'; }).join('') +
-      '<div class="fs11 dim mt8">Reproducibility: ' + U.esc(meta.determinism) + ' · seed window ' + meta.lookback + ' bars. Backtests never auto-deploy into trading.</div></div>';
+      '<div class="fs11 dim mt8">Reproducibility: ' + U.esc(meta.determinism) + ' · lookback window ' + meta.lookback + ' bars. Backtests never auto-deploy into trading.</div></div>';
 
   function draw(){
     UI.charts.line(UI.qs('#btEq', box), {
@@ -6504,7 +6505,7 @@ function stratConfig(box, onRun, savedKey){
         await TM.data.ensureIndexHistory(cfg.mkt, cfg.mkt === 'IN' ? 'NIFTY50' : 'SPX');
       } catch (e){
         runBtn.disabled = false; runBtn.textContent = '▶ Run backtest';
-        UI.toast('Could not load real history for ' + cfg.sym + ' — bridge running?', 'err');
+        UI.toast('Could not load real history for ' + cfg.sym + ' — Yahoo Finance API unreachable?', 'err');
         return;
       }
       runBtn.textContent = '⟳ Running…';
@@ -6942,7 +6943,7 @@ V.assistant = {
         '<div class="chat-in"><input class="in" id="chatQ" placeholder="Ask e.g. analyze the Indian stock market today…">' +
         '<button class="btn pri" id="chatSend">Send</button></div>' +
       '</div>' +
-      '<div class="fs11 dim mt8">Legend: <span class="eq-pill v">VERIFIED-LIVE</span> computed from live market data · <span class="eq-pill h">HISTORICAL</span> real past bars · <span class="eq-pill e">ESTIMATE</span> statistical estimate · <span class="eq-pill o">AI OPINION</span> generated judgement. This assistant runs a local rule engine, not an LLM.</div>';
+      '<div class="fs11 dim mt8">Legend: <span class="eq-pill v">VERIFIED-QUOTE</span> computed from timestamped Yahoo Finance data · <span class="eq-pill h">HISTORICAL</span> real past bars · <span class="eq-pill e">ESTIMATE</span> statistical estimate · <span class="eq-pill o">AI OPINION</span> generated judgement. This assistant runs a local rule engine, not an LLM.</div>';
 
     var log = UI.qs('#chatLog', root);
     function push(role, html){
@@ -7078,14 +7079,14 @@ V.settings = {
         '<div class="klist">' +
         '<div class="kv"><span class="k">User</span><span class="v">' + U.esc(u.name || '—') + '</span></div>' +
         '<div class="kv"><span class="k">Email</span><span class="v">' + U.esc(u.email || '—') + '</span></div>' +
-        '<div class="kv"><span class="k">Password hashing</span><span class="v fs11">Scrypt (server-side)</span></div>' +
+        '<div class="kv"><span class="k">Password hashing</span><span class="v fs11">' + (TM.serverAuthenticated ? 'Scrypt (server-side)' : (u.passHash && u.passHash.indexOf('pbkdf2$') === 0 ? 'PBKDF2-SHA256 (browser-side)' : 'Browser-local fallback hash')) + '</span></div>' +
         '<div class="kv"><span class="k">MFA (TOTP)</span><span class="v">' + (u.mfaSecret ? UI.badge('ENABLED', 'b-green') : UI.badge('disabled', 'b-gray')) + '</span></div>' +
         '<div class="kv"><span class="k">Session</span><span class="v fs11">' + (st.session ? 'started ' + U.fmtDateTime(st.session.startedAt) : '—') + '</span></div></div>' +
         '<div class="row mt8">' +
           '<button class="btn sm" id="stMfa">' + (u.mfaSecret ? 'Manage MFA' : 'Enable MFA') + '</button>' +
           '<button class="btn sm ghost" id="stPw">Change password</button>' +
           '<button class="btn sm dan" id="stLogout">Log out</button></div>' +
-        '<div class="fs11 dim mt8">Login is rate-limited. Sessions and application state are stored in the SQLite database on the server.</div>' +
+        '<div class="fs11 dim mt8">' + (TM.serverAuthenticated ? 'Login is rate-limited. Sessions and application state are stored in the local SQLite server.' : 'On Vercel, account and application state are stored in this browser only; they are not shared across browsers or devices.') + '</div>' +
         '</div></div>';
     }
     /* --- appearance --- */
@@ -7093,7 +7094,7 @@ V.settings = {
       return '<div class="card"><div class="card-h"><div class="card-t">Appearance & refresh</div></div><div class="card-b">' +
         '<div class="row between mb8"><span class="small">Theme</span><div class="seg" id="stTheme">' +
           ['dark', 'light'].map(function(t){ return '<button data-t="' + t + '"' + (st.settings.theme === t ? ' class="on"' : '') + '>' + (t === 'dark' ? 'Dark' : 'Light') + '</button>'; }).join('') + '</div></div>' +
-        '<div class="row between mb8"><span class="small">Auto-refresh live quotes (via bridge)</span>' +
+        '<div class="row between mb8"><span class="small">Auto-refresh latest available quotes</span>' +
           '<label class="switch"><input type="checkbox" id="stAuto"' + (st.settings.autoRefresh ? ' checked' : '') + '><span class="sl"></span></label></div>' +
         '<div class="row between"><span class="small">Tick interval</span><input class="in" id="stTick" type="number" min="3" max="60" value="' + st.settings.refreshSec + '" style="max-width:80px"></div>' +
         '</div></div>';
@@ -7160,11 +7161,11 @@ V.settings = {
         { name: 'Alpaca / Interactive Brokers', kind: 'broker adapter', status: 'not connected', free: 'varies', delay: 'n/a', rate: 'per API plan', coverage: 'US equities & ETFs', license: 'per provider terms' },
         { name: 'External LLM providers (optional)', kind: 'AI', status: 'not used — local rule engine instead', free: 'optional', delay: 'n/a', rate: 'per token', coverage: 'natural-language reasoning', license: 'per provider terms' }
       ]).map(function(d){
-        var cls = d.status.indexOf('unavailable') >= 0 || d.status.indexOf('not') === 0 ? 'b-amber' : (d.status.indexOf('live') >= 0 || d.status === 'connected' ? 'b-green' : 'b-gray');
+        var cls = d.status.indexOf('unavailable') >= 0 || d.status.indexOf('not') === 0 ? 'b-amber' : (d.status.indexOf('live') >= 0 || d.status.indexOf('latest') >= 0 || d.status === 'connected' ? 'b-green' : 'b-gray');
         return '<tr><td class="semi">' + U.esc(d.name) + '</td><td>' + U.esc(d.kind) + '</td><td>' + UI.badge(d.status, cls) + '</td>' +
           '<td>' + U.esc(d.free) + '</td><td>' + U.esc(d.delay) + '</td><td>' + U.esc(d.rate) + '</td><td>' + U.esc(d.coverage) + '</td></tr>';
       });
-      return { html: '<div class="card-h"><div class="card-t">Market-data & integration sources (live)</div></div>' +
+      return { html: '<div class="card-h"><div class="card-t">Market-data & integration sources</div></div>' +
         '<div class="card-b tight">' + UI.tbl(['Source', 'Type', 'Status', 'Cost', 'Delay', 'Rate limits', 'Coverage'], rows) + '</div>' +
         '<div class="card-f">Yahoo endpoints are unofficial and keyless — fine for personal use; verify licensing before redistribution. If a source is unreachable the UI shows an explicit unavailable status; it never fabricates quotes, news or financials.</div>' };
     }
@@ -7177,8 +7178,8 @@ V.settings = {
         '<div class="klist">' +
         '<div class="kv"><span class="k">UI runtime</span><span class="v">' + UI.badge('OK', 'b-green') + '</span></div>' +
         '<div class="kv"><span class="k">Engine bundle</span><span class="v">' + UI.badge('OK', 'b-green') + '</span></div>' +
-        '<div class="kv"><span class="k">Data bridge</span><span class="v">' + (TM.net.mode === 'bridge' ? UI.badge('RUNNING · live feed', 'b-green') : UI.badge('OFFLINE — bridge unreachable', 'b-red')) + '</span></div>' +
-        '<div class="kv"><span class="k">Market data</span><span class="v">' + UI.badge(TM.net.mode === 'bridge' ? 'YAHOO FINANCE (LIVE)' : 'OFFLINE', TM.net.mode === 'bridge' ? 'b-green' : 'b-red') + '</span></div>' +
+        '<div class="kv"><span class="k">Yahoo Finance API</span><span class="v">' + (TM.net.mode === 'bridge' ? UI.badge('AVAILABLE · timestamped feed', 'b-green') : UI.badge('UNAVAILABLE', 'b-red')) + '</span></div>' +
+        '<div class="kv"><span class="k">Market data</span><span class="v">' + UI.badge(TM.net.mode === 'bridge' ? 'YAHOO FINANCE (LATEST AVAILABLE)' : 'OFFLINE', TM.net.mode === 'bridge' ? 'b-green' : 'b-red') + '</span></div>' +
         '<div class="kv"><span class="k">FX (USD/INR)</span><span class="v fs11">' + M.fx().toFixed(4) + (M.fxSource() ? ' · ' + U.esc(M.fxSource()) : '') + '</span></div>' +
         '<div class="kv"><span class="k">AI engine</span><span class="v">' + UI.badge(agentsOk ? 'RULE-BASED · READY' : 'DEGRADED', agentsOk ? 'b-green' : 'b-red') + '</span></div>' +
         '<div class="kv"><span class="k">Paper broker</span><span class="v">' + UI.badge('CONNECTED (real prices)', 'b-green') + '</span></div>' +
@@ -7187,7 +7188,7 @@ V.settings = {
         '<div class="kv"><span class="k">Last AI scan</span><span class="v fs11">' + (lastScan ? U.fmtDateTime(lastScan) : 'never') + '</span></div>' +
         '<div class="kv"><span class="k">Active trading mode</span><span class="v">' + st.settings.mode + '</span></div>' +
         '<div class="kv"><span class="k">Data as-of</span><span class="v fs11">' + M.asOf('IN') + ' / ' + M.asOf('US') + '</span></div>' +
-        '<div class="kv"><span class="k">Version</span><span class="v fs11">v2.0.0 · live-data build</span></div></div></div>'
+        '<div class="kv"><span class="k">Version</span><span class="v fs11">v2.0.0 · timestamped market-data build</span></div></div></div>'
       };
     }
 
@@ -7201,7 +7202,7 @@ V.settings = {
       '<label class="btn sm ghost" style="cursor:pointer">⤒ Import state<input type="file" id="stImport" accept="application/json" style="display:none"></label>' +
       '<button class="btn sm" id="stSimDay">🗑 Clear data cache</button>' +
       '<span class="sp"></span><button class="btn sm dan" id="stWipe">⚠ Factory reset</button></div>' +
-      '<div class="fs11 dim mt8">State lives only in this browser’s localStorage (profile hash, orders, positions, signals, audit log). Export creates a portable backup; factory reset erases everything.</div>';
+      '<div class="fs11 dim mt8">' + (TM.serverAuthenticated ? 'Account and application state are stored by the local SQLite server. Export creates a portable backup; factory reset clears this browser’s local data.' : 'On Vercel, account and application state live in this browser’s localStorage and are not shared across browsers or devices. Export creates a portable backup; factory reset erases everything.') + '</div>';
     UI.qs('#stExport', root).onclick = function(){
       var blob = new Blob([JSON.stringify(TM.state, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
@@ -7231,7 +7232,7 @@ V.settings = {
     UI.qs('#stSimDay', root).onclick = async function(){
       if (await UI.confirmBox('Clear cached market data?', 'Quotes, history, fundamentals and news caches will be deleted and re-fetched from Yahoo on next load. Paper account data is NOT affected.', true)){
         TM.data.clearCache();
-        UI.toast('Data cache cleared — rehydrating from live feed', 'ok');
+        UI.toast('Data cache cleared — refreshing Yahoo Finance data', 'ok');
         await TM.data.refresh().catch(function(){});
         UI.renderRoute();
       }
@@ -7251,7 +7252,7 @@ V.settings = {
         TM.serverAuthenticated = false;
         TM.state.session = null;
         TM.persist();
-        BOOT.showAuth();
+        TM.boot.showAuth();
       });
     };
     UI.qs('#stPw', root).onclick = function(){
@@ -7271,6 +7272,27 @@ V.settings = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ currentPassword: o, newPassword: n1 }),
               });
+              if (!r.ok && r.status === 404 && !TM.serverAuthenticated) {
+                var user = TM.state.user;
+                if (!user || !user.salt || !user.passHash) throw new Error('No browser-local account is available.');
+                U.hashPassword(o, user.salt, function(currentHash){
+                  if (currentHash !== user.passHash){
+                    UI.toast('Current password is incorrect', 'err');
+                    return;
+                  }
+                  var salt = U.uid();
+                  U.hashPassword(n1, salt, function(newHash){
+                    user.salt = salt;
+                    user.passHash = newHash;
+                    TM.audit('PASSWORD_CHANGED', '');
+                    TM.persist();
+                    UI.toast('Password updated for this browser account', 'ok');
+                    close();
+                  });
+                });
+                return;
+              }
+              if (r.status === 404) throw new Error('Password change API is unavailable in server-backed mode.');
               var j = await r.json();
               if (!r.ok) throw new Error(j.error || 'Password update failed');
               TM.audit('PASSWORD_CHANGED', '');
@@ -7432,7 +7454,7 @@ BOOT.showAuth = function(step){
     auth.innerHTML =
       '<div class="auth-card">' +
         '<div class="auth-logo"><div class="logo-mark">TM</div><div><h1>TradeMind AI</h1></div></div>' +
-        '<div class="sub">Autonomous investment &amp; trading platform — <b style="color:var(--amb)">demo build, synthetic data only</b>. Local single-user account; nothing leaves this browser.</div>' +
+        '<div class="sub">Autonomous investment &amp; trading platform — real Yahoo Finance data when available; paper trading only. Vercel stores account and app state in this browser; local server mode can use SQLite. Live broker trading is disabled.</div>' +
         inner + '</div>';
   }
 

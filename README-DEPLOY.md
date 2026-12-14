@@ -21,10 +21,10 @@ When running locally, the browser UI synchronizes application state through
 `/api/auth/*`. The Vercel UI falls back to browser-local authentication if
 those local-only routes are unavailable.
 
-This folder is a **ready-to-deploy Vercel project**. The app is the same
-single-file `trademind-ai.html`, and the local Python bridge is replaced by
-three Vercel serverless functions — so your deployment serves **live market
-data**, not an offline page.
+This folder is a **ready-to-deploy Vercel project**. The app is available at
+both `index.html` and `trademind-ai.html`; the local Python bridge is replaced
+by three Vercel serverless functions that request Yahoo Finance market data.
+Quotes are timestamped, may be delayed or cached, and are not a streaming feed.
 
 ```
 vercel-trademind/
@@ -64,9 +64,12 @@ vercel --prod          # put it on your production URL
 4. Every future `git push` to the repo auto-deploys.
 
 After it finishes, open the URL Vercel gives you (`https://<project>.vercel.app`),
-register a local account — the banner must show **`LIVE DATA · Yahoo Finance`**
-and the dashboard hydrates real quotes (NIFTY, S&P 500, RELIANCE, AAPL …),
-runs the first AI scan automatically, and News & Sentiment shows real headlines.
+register a browser-local account. When the Yahoo Finance API is available, the
+dashboard should show timestamped quotes (for example NIFTY, S&P 500, RELIANCE,
+and AAPL); the first AI scan runs automatically and News & Sentiment loads
+headlines. The banner identifies the data as latest available, not streaming.
+Accounts and app state are local to that browser and are not shared across
+devices.
 
 ---
 
@@ -78,9 +81,10 @@ node local-server.mjs          # or: node local-server.mjs 8080
 ```
 
 `local-server.mjs` mounts the **same handler files** in `api/` that Vercel
-serves, so what you test locally is what you deploy. Verified end-to-end before
-packaging: 54 live quotes, auto-scan (10 signals, 8 opportunities on real
-reported financials), 60 real headlines, zero console errors.
+serves, so it is useful for checking the API integration locally. After any
+deployment, verify the health endpoint, quote/history requests, headlines,
+browser-local registration/login, password change, logout/login, paper-order
+submit/cancel, and backtest behavior in the deployed browser.
 
 ## Requirements
 
